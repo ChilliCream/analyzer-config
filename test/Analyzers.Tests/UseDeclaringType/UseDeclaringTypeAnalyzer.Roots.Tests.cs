@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -144,7 +145,7 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
         await test.RunAsync(TestContext.Current.CancellationToken);
     }
 
-    private static string WrapRoot(string code)
+    private static string WrapRoot([StringSyntax("C#-test")] string code)
     {
         return
             $$"""

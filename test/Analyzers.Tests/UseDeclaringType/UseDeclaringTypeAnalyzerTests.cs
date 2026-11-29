@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
@@ -6,6 +7,7 @@ namespace ChilliCream.Analyzers.Tests;
 
 public sealed partial class UseDeclaringTypeAnalyzerTests
 {
+    [StringSyntax("C#-test")]
     private const string Lib =
         """
         namespace Lib
@@ -47,7 +49,7 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     }
 
     private static CSharpAnalyzerTest<UseDeclaringTypeAnalyzer, DefaultVerifier>
-        CreateTest(string source)
+        CreateTest([StringSyntax("C#-test")] string source)
     {
         return new CSharpAnalyzerTest<UseDeclaringTypeAnalyzer, DefaultVerifier>
         {
@@ -56,13 +58,18 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
         };
     }
 
-    private static Task VerifyAsync(string source)
+    private static Task VerifyAsync([StringSyntax("C#-test")] string source)
     {
         return CreateTest(source).RunAsync(TestContext.Current.CancellationToken);
     }
 
-    private static string WithLib(string source)
+    private static string WithLib([StringSyntax("C#-test")] string source)
     {
-        return source + "\n\n" + Lib;
+        return
+            $$"""
+            {{source}}
+
+            {{Lib}}
+            """;
     }
 }

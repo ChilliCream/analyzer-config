@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 
@@ -5,6 +6,7 @@ namespace ChilliCream.Analyzers.Tests;
 
 public sealed partial class UseDeclaringTypeAnalyzerTests
 {
+    [StringSyntax("C#-test")]
     private const string ExpressionLib =
         """
         namespace Lib
@@ -53,7 +55,10 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     {
         // arrange
         var source = WrapExpression(
-            "var Base = 1;\nvar x = {|#0:Derived|}.Create();");
+            """
+            var Base = 1;
+            var x = {|#0:Derived|}.Create();
+            """);
 
         var test = CreateTest(source);
         test.ExpectedDiagnostics.Add(
@@ -344,7 +349,10 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     {
         // arrange
         var source = WrapExpression(
-            "var x = new { Value = [|Derived|].Value };\nvar y = new { [|Derived|].Value };");
+            """
+            var x = new { Value = [|Derived|].Value };
+            var y = new { [|Derived|].Value };
+            """);
 
         // act & assert
         await VerifyAsync(source);
@@ -417,7 +425,10 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     {
         // arrange
         var source = WrapExpression(
-            "Apply(1, x => [|Derived|].Id(x));\nApply(1, x => { return [|Derived|].Id(x); });",
+            """
+            Apply(1, x => [|Derived|].Id(x));
+            Apply(1, x => { return [|Derived|].Id(x); });
+            """,
             members: "static T Apply<T>(T seed, Func<T, T> map) => map(seed);");
 
         // act & assert
@@ -509,7 +520,10 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     {
         // arrange
         var source = WrapExpression(
-            "var s = $\"{[|Derived|].Value}\";\nvar t = n switch { _ => [|Derived|].Value };");
+            """
+            var s = $"{[|Derived|].Value}";
+            var t = n switch { _ => [|Derived|].Value };
+            """);
 
         // act & assert
         await VerifyAsync(source);
@@ -664,20 +678,21 @@ public sealed partial class UseDeclaringTypeAnalyzerTests
     }
 
     private static string WrapExpression(
-        string body,
-        string extra = "",
-        string members = "",
-        string usings = "",
+        [StringSyntax("C#-test")] string body,
+        [StringSyntax("C#-test")] string extra = "",
+        [StringSyntax("C#-test")] string members = "",
+        [StringSyntax("C#-test")] string usings = "",
         bool useLib = true)
     {
-        var lib = useLib ? "using Lib;\n" : string.Empty;
+        var lib = useLib ? "using Lib;" : string.Empty;
 
         return
             $$"""
             using System;
             using System.Linq;
             using System.Threading.Tasks;
-            {{lib}}{{usings}}
+            {{lib}}
+            {{usings}}
 
             class C
             {

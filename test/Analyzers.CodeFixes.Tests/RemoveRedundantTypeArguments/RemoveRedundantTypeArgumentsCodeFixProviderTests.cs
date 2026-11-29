@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
 
@@ -253,7 +254,9 @@ public sealed partial class RemoveRedundantTypeArgumentsCodeFixProviderTests
     private static CSharpCodeFixTest<
         RemoveRedundantTypeArgumentsAnalyzer,
         RemoveRedundantTypeArgumentsCodeFixProvider,
-        DefaultVerifier> CreateTest(string source, string fixedSource)
+        DefaultVerifier> CreateTest(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return new CSharpCodeFixTest<
             RemoveRedundantTypeArgumentsAnalyzer,
@@ -267,7 +270,9 @@ public sealed partial class RemoveRedundantTypeArgumentsCodeFixProviderTests
         };
     }
 
-    private static Task VerifyAsync(string source, string fixedSource)
+    private static Task VerifyAsync(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return CreateTest(source, fixedSource).RunAsync(TestContext.Current.CancellationToken);
     }

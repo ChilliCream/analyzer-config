@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
@@ -31,7 +32,7 @@ public sealed partial class SimplifyNameAnalyzerTests
     }
 
     private static CSharpAnalyzerTest<SimplifyNameAnalyzer, DefaultVerifier> CreateTest(
-        string source)
+        [StringSyntax("C#-test")] string source)
     {
         return new CSharpAnalyzerTest<SimplifyNameAnalyzer, DefaultVerifier>
         {
@@ -40,7 +41,7 @@ public sealed partial class SimplifyNameAnalyzerTests
         };
     }
 
-    private static Task VerifyAsync(string source)
+    private static Task VerifyAsync([StringSyntax("C#-test")] string source)
     {
         return CreateTest(source).RunAsync(TestContext.Current.CancellationToken);
     }

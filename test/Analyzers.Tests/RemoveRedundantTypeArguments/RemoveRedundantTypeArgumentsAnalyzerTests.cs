@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
@@ -255,7 +256,7 @@ public sealed partial class RemoveRedundantTypeArgumentsAnalyzerTests
     }
 
     private static CSharpAnalyzerTest<RemoveRedundantTypeArgumentsAnalyzer, DefaultVerifier>
-        CreateTest(string source)
+        CreateTest([StringSyntax("C#-test")] string source)
     {
         return new CSharpAnalyzerTest<RemoveRedundantTypeArgumentsAnalyzer, DefaultVerifier>
         {
@@ -265,7 +266,7 @@ public sealed partial class RemoveRedundantTypeArgumentsAnalyzerTests
     }
 
     private static CSharpAnalyzerTest<RemoveRedundantTypeArgumentsAnalyzer, DefaultVerifier>
-        CreateTest(string source, NullableContextOptions nullable)
+        CreateTest([StringSyntax("C#-test")] string source, NullableContextOptions nullable)
     {
         var test = CreateTest(source);
         test.SolutionTransforms.Add(
@@ -277,12 +278,14 @@ public sealed partial class RemoveRedundantTypeArgumentsAnalyzerTests
         return test;
     }
 
-    private static Task VerifyAsync(string source)
+    private static Task VerifyAsync([StringSyntax("C#-test")] string source)
     {
         return CreateTest(source).RunAsync(TestContext.Current.CancellationToken);
     }
 
-    private static Task VerifyAsync(string source, NullableContextOptions nullable)
+    private static Task VerifyAsync(
+        [StringSyntax("C#-test")] string source,
+        NullableContextOptions nullable)
     {
         return CreateTest(source, nullable).RunAsync(TestContext.Current.CancellationToken);
     }
