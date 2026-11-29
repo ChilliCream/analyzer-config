@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
 
@@ -5,6 +6,7 @@ namespace ChilliCream.Analyzers.Tests;
 
 public sealed partial class RemoveThisQualificationCodeFixProviderTests
 {
+    [StringSyntax("C#-test")]
     private const string Widget =
         """
         using System;
@@ -124,7 +126,9 @@ public sealed partial class RemoveThisQualificationCodeFixProviderTests
     private static CSharpCodeFixTest<
         RemoveThisQualificationAnalyzer,
         RemoveThisQualificationCodeFixProvider,
-        DefaultVerifier> CreateTest(string source, string fixedSource)
+        DefaultVerifier> CreateTest(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return new CSharpCodeFixTest<
             RemoveThisQualificationAnalyzer,
@@ -139,12 +143,14 @@ public sealed partial class RemoveThisQualificationCodeFixProviderTests
         };
     }
 
-    private static Task VerifyAsync(string source, string fixedSource)
+    private static Task VerifyAsync(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return CreateTest(source, fixedSource).RunAsync(TestContext.Current.CancellationToken);
     }
 
-    private static string WithWidget(string members)
+    private static string WithWidget([StringSyntax("C#-test")] string members)
     {
         return
             $$"""

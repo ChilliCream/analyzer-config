@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
@@ -7,6 +8,7 @@ namespace ChilliCream.Analyzers.Tests;
 
 public sealed partial class UseDeclaringTypeCodeFixProviderTests
 {
+    [StringSyntax("C#-test")]
     private const string Lib =
         """
         namespace Lib
@@ -301,7 +303,9 @@ public sealed partial class UseDeclaringTypeCodeFixProviderTests
     private static CSharpCodeFixTest<
         UseDeclaringTypeAnalyzer,
         UseDeclaringTypeCodeFixProvider,
-        DefaultVerifier> CreateTest(string source, string fixedSource)
+        DefaultVerifier> CreateTest(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return new CSharpCodeFixTest<
             UseDeclaringTypeAnalyzer,
@@ -315,16 +319,18 @@ public sealed partial class UseDeclaringTypeCodeFixProviderTests
         };
     }
 
-    private static Task VerifyAsync(string source, string fixedSource)
+    private static Task VerifyAsync(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return CreateTest(source, fixedSource).RunAsync(TestContext.Current.CancellationToken);
     }
 
     private static string Wrap(
-        string body,
-        string extra = "",
-        string members = "",
-        string usings = "using Lib;")
+        [StringSyntax("C#-test")] string body,
+        [StringSyntax("C#-test")] string extra = "",
+        [StringSyntax("C#-test")] string members = "",
+        [StringSyntax("C#-test")] string usings = "using Lib;")
     {
         return
             $$"""

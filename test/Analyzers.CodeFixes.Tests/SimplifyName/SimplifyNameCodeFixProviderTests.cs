@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
 
@@ -229,7 +230,9 @@ public sealed partial class SimplifyNameCodeFixProviderTests
     private static CSharpCodeFixTest<
         SimplifyNameAnalyzer,
         SimplifyNameCodeFixProvider,
-        DefaultVerifier> CreateTest(string source, string fixedSource)
+        DefaultVerifier> CreateTest(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return new CSharpCodeFixTest<
             SimplifyNameAnalyzer,
@@ -242,7 +245,9 @@ public sealed partial class SimplifyNameCodeFixProviderTests
         };
     }
 
-    private static Task VerifyAsync(string source, string fixedSource)
+    private static Task VerifyAsync(
+        [StringSyntax("C#-test")] string source,
+        [StringSyntax("C#-test")] string fixedSource)
     {
         return CreateTest(source, fixedSource).RunAsync(TestContext.Current.CancellationToken);
     }
