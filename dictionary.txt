@@ -3,6 +3,7 @@ Browsable
 crefs
 globalconfig
 Linq
+makeref
 netstandard
 nowarn
 reparses

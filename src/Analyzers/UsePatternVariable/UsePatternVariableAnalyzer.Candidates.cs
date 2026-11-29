@@ -8,6 +8,34 @@ namespace ChilliCream.Analyzers;
 
 public sealed partial class UsePatternVariableAnalyzer
 {
+    private static SyntaxNode? GetAnchor(IOperation cast, SyntaxNode function)
+    {
+        var anchor = cast.Syntax;
+
+        for (var operation = cast.Parent; operation is not null; operation = operation.Parent)
+        {
+            if (operation.Syntax == function)
+            {
+                return anchor;
+            }
+
+            switch (operation)
+            {
+                case IAnonymousFunctionOperation
+                {
+                    Syntax: AnonymousFunctionExpressionSyntax lambda
+                }:
+                    anchor = lambda;
+                    break;
+
+                case IAnonymousFunctionOperation or ILocalFunctionOperation:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
     private static List<CastSite> GetCastSites(
         SemanticModel semanticModel,
         SyntaxNode block,
@@ -62,9 +90,9 @@ public sealed partial class UsePatternVariableAnalyzer
 
             if (!replaced.HasComment(replaced.Span)
                 && !replaced.HasDirective(replaced.Span)
-                && GetFunction(cast, block) == check.Function)
+                && GetAnchor(conversion, check.Function) is { } anchor)
             {
-                sites.Add(new CastSite(cast, replaced, cast));
+                sites.Add(new CastSite(cast, replaced, anchor));
             }
         }
 
@@ -191,7 +219,7 @@ public sealed partial class UsePatternVariableAnalyzer
         var scopeNode = GetScopeNode(syntax);
         var function = GetFunction(syntax, block);
 
-        if (scopeNode is null || function != block)
+        if (scopeNode is null)
         {
             return null;
         }

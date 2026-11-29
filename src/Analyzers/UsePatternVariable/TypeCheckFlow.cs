@@ -22,7 +22,7 @@ internal static class TypeCheckFlow
 
         foreach (var block in blocks)
         {
-            var operations = GetScannedOperations(block);
+            var operations = block.GetOperationsAndBranchValue();
             var writes = new List<SyntaxNode>[operations.Count];
 
             for (var index = 0; index < operations.Count; index++)
@@ -93,7 +93,7 @@ internal static class TypeCheckFlow
 
         foreach (var block in blocks)
         {
-            foreach (var operation in GetScannedOperations(block))
+            foreach (var operation in block.GetOperationsAndBranchValue())
             {
                 foreach (var descendant in operation.DescendantsAndSelf())
                 {
@@ -130,7 +130,7 @@ internal static class TypeCheckFlow
             }
         }
 
-        return state && branch.FinallyRegions.IsEmpty;
+        return state && !branch.FinallyRegions.Any(region => HasWriteIn(region, blockWrites));
     }
 
     private static bool[] GetInState(
@@ -141,12 +141,15 @@ internal static class TypeCheckFlow
     {
         var blocks = graph.Blocks;
         var inState = new bool[blocks.Length];
-        var isFixed = new bool[blocks.Length];
+        var protectedRegions = new ControlFlowRegion?[blocks.Length];
+        var protectedRegionWrites = new bool[blocks.Length];
 
         foreach (var block in blocks)
         {
-            isFixed[block.Ordinal] = block.Kind == BasicBlockKind.Entry || StartsHandler(block);
-            inState[block.Ordinal] = !isFixed[block.Ordinal];
+            inState[block.Ordinal] = block.Kind != BasicBlockKind.Entry;
+            protectedRegions[block.Ordinal] = GetProtectedRegion(block);
+            protectedRegionWrites[block.Ordinal] = protectedRegions[block.Ordinal] is { } region
+                && HasWriteIn(region, blockWrites);
         }
 
         var changed = true;
@@ -158,12 +161,14 @@ internal static class TypeCheckFlow
 
             foreach (var block in blocks)
             {
-                if (isFixed[block.Ordinal])
+                if (block.Kind == BasicBlockKind.Entry)
                 {
                     continue;
                 }
 
-                var state = true;
+                var state = protectedRegions[block.Ordinal] is not { } protectedRegion
+                    || (inState[protectedRegion.FirstBlockOrdinal]
+                        && !protectedRegionWrites[block.Ordinal]);
 
                 foreach (var predecessor in block.Predecessors)
                 {
@@ -189,16 +194,43 @@ internal static class TypeCheckFlow
         return inState;
     }
 
-    private static List<IOperation> GetScannedOperations(BasicBlock block)
+    private static ControlFlowRegion? GetProtectedRegion(BasicBlock block)
     {
-        List<IOperation> operations = [.. block.Operations];
-
-        if (block.BranchValue is { } branchValue)
+        for (var region = block.EnclosingRegion;
+            region?.FirstBlockOrdinal == block.Ordinal;
+            region = region.EnclosingRegion)
         {
-            operations.Add(branchValue);
+            if (region.Kind is ControlFlowRegionKind.Catch
+                or ControlFlowRegionKind.Filter
+                or ControlFlowRegionKind.Finally)
+            {
+                var handled = region.EnclosingRegion!;
+
+                while (handled.Kind is not (ControlFlowRegionKind.TryAndCatch
+                    or ControlFlowRegionKind.TryAndFinally))
+                {
+                    handled = handled.EnclosingRegion!;
+                }
+
+                return handled.NestedRegions.First(
+                    nested => nested.Kind == ControlFlowRegionKind.Try);
+            }
         }
 
-        return operations;
+        return null;
+    }
+
+    private static bool HasWriteIn(ControlFlowRegion region, bool[] blockWrites)
+    {
+        for (var ordinal = region.FirstBlockOrdinal; ordinal <= region.LastBlockOrdinal; ordinal++)
+        {
+            if (blockWrites[ordinal])
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsProven(
@@ -240,22 +272,5 @@ internal static class TypeCheckFlow
         }
 
         return true;
-    }
-
-    private static bool StartsHandler(BasicBlock block)
-    {
-        for (var region = block.EnclosingRegion;
-            region?.FirstBlockOrdinal == block.Ordinal;
-            region = region.EnclosingRegion)
-        {
-            if (region.Kind is ControlFlowRegionKind.Catch
-                or ControlFlowRegionKind.Filter
-                or ControlFlowRegionKind.Finally)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

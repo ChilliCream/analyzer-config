@@ -152,6 +152,34 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_CatchWritesBeforeCastAfterTry()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    try
+                    {
+                        Use(1);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        value = Next();
+                    }
+
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_CoalesceAssignmentBeforeCast()
     {
         // arrange
@@ -252,6 +280,27 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_DynamicRefArgumentAnywhere()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value, dynamic other)
+            {
+                if (value is string)
+                {
+                    Use((string)value);
+                }
+
+                other.Swap(ref value);
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_DynamicSuppressedOutArgumentBeforeCast()
     {
         // arrange
@@ -263,6 +312,32 @@ public sealed partial class UsePatternVariableAnalyzerTests
                 {
                     Replace(other, out value!);
                     Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_FilterWritesBeforeCastInCatch()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    try
+                    {
+                        Use(1);
+                    }
+                    catch (InvalidOperationException) when (TryGet(out value))
+                    {
+                        Use((string)value);
+                    }
                 }
             }
             """);
@@ -320,6 +395,80 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_LambdaWritesVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                Action reset = () => value = Next();
+
+                if (value is string)
+                {
+                    reset();
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_LocalFunctionWritesVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    Reset();
+                    Use((string)value);
+                }
+
+                void Reset() => value = Next();
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_LoopInCatchWritesBeforeCast()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    try
+                    {
+                        Use(1);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    retry:
+                        Use((string)value);
+                        value = Next();
+
+                        goto retry;
+                    }
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_OutArgumentBeforeCast()
     {
         // arrange
@@ -367,6 +516,47 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_QueryClauseWritesVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    _ = (from x in new[] { 1 } select value = Next()).ToList();
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_RefArgumentAnywhere()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                if (value is string)
+                {
+                    Use((string)value);
+                }
+
+                Swap(ref value);
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_RefArgumentBeforeCast()
     {
         // arrange
@@ -377,6 +567,96 @@ public sealed partial class UsePatternVariableAnalyzerTests
                 if (value is string)
                 {
                     Swap(ref value);
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_RefConditionalBoundToVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value, object other, bool flag)
+            {
+                ref object alias = ref flag ? ref value : ref other;
+
+                if (value is string)
+                {
+                    alias = Next();
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_RefLocalBoundToVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                ref object alias = ref value;
+
+                if (value is string)
+                {
+                    Use((string)value);
+                }
+
+                Use(alias);
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_RefLocalReassignedToVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value, object other)
+            {
+                ref object alias = ref other;
+                alias = ref value;
+
+                if (value is string)
+                {
+                    alias = Next();
+                    Use((string)value);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_TypedReferenceToVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                var reference = __makeref(value);
+
+                if (value is string)
+                {
+                    __refvalue(reference, object) = Next();
                     Use((string)value);
                 }
             }

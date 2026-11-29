@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace ChilliCream.Analyzers;
@@ -55,6 +56,72 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
             blockContext => ReportProvenChecks(blockContext, checks));
     }
 
+    private static ControlFlowGraph? GetFunctionGraph(
+        ControlFlowGraph graph,
+        SemanticModel semanticModel,
+        SyntaxNode root,
+        SyntaxNode function,
+        CancellationToken cancellationToken)
+    {
+        var nestedFunctions = function
+            .AncestorsAndSelf()
+            .TakeWhile(node => node != root)
+            .Where(node => node is AnonymousFunctionExpressionSyntax
+                or LocalFunctionStatementSyntax)
+            .Reverse();
+
+        foreach (var nestedFunction in nestedFunctions)
+        {
+            var symbol = GetFunctionSymbol(semanticModel, nestedFunction, cancellationToken);
+
+            if (nestedFunction is LocalFunctionStatementSyntax)
+            {
+                var localFunction = graph.LocalFunctions.FirstOrDefault(
+                    candidate => SymbolEqualityComparer.Default.Equals(candidate, symbol));
+
+                if (localFunction is null)
+                {
+                    return null;
+                }
+
+                graph = graph.GetLocalFunctionControlFlowGraph(localFunction, cancellationToken);
+
+                continue;
+            }
+
+            var lambda = graph.Blocks
+                .SelectMany(basicBlock => basicBlock.GetOperationsAndBranchValue())
+                .SelectMany(operation => operation.DescendantsAndSelf())
+                .OfType<IFlowAnonymousFunctionOperation>()
+                .FirstOrDefault(
+                    operation => SymbolEqualityComparer.Default.Equals(operation.Symbol, symbol));
+
+            if (lambda is null)
+            {
+                return null;
+            }
+
+            graph = graph.GetAnonymousFunctionControlFlowGraph(lambda, cancellationToken);
+        }
+
+        return graph;
+    }
+
+    private static ISymbol? GetFunctionSymbol(
+        SemanticModel semanticModel,
+        SyntaxNode function,
+        CancellationToken cancellationToken)
+    {
+        return function switch
+        {
+            AnonymousFunctionExpressionSyntax lambda
+                => semanticModel.GetSymbolInfo(lambda, cancellationToken).Symbol,
+            LocalFunctionStatementSyntax localFunction
+                => semanticModel.GetDeclaredSymbol(localFunction, cancellationToken),
+            _ => null
+        };
+    }
+
     private static IOperation GetRoot(IOperation operation)
     {
         while (operation.Parent is { } parent)
@@ -63,6 +130,25 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
         }
 
         return operation;
+    }
+
+    private static bool IsDeclaredInFunction(
+        TypeCheck check,
+        SyntaxNode root,
+        ISymbol owningSymbol,
+        SemanticModel semanticModel,
+        CancellationToken cancellationToken)
+    {
+        if (check.Variable is not IParameterSymbol parameter)
+        {
+            return IsDeclaredIn(check.Variable, check.Function);
+        }
+
+        var functionSymbol = check.Function == root
+            ? owningSymbol
+            : GetFunctionSymbol(semanticModel, check.Function, cancellationToken);
+
+        return SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, functionSymbol);
     }
 
     private static void ReportProvenChecks(
@@ -87,22 +173,47 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            var sites = GetCastSites(
-                semanticModel,
-                GetRoot(block).Syntax,
-                check,
-                cancellationToken);
+            var root = GetRoot(block);
+            var sites = GetCastSites(semanticModel, root.Syntax, check, cancellationToken);
 
-            if (sites.Count == 0)
+            if (sites.Count == 0 || VariableAccess.HasAliasOrCapturedWrite(root, check.Variable))
             {
                 continue;
             }
 
-            var proven = TypeCheckFlow.ProveCasts(
+            if (VariableAccess.HasWriteAfterDeclaration(root, check.Variable))
+            {
+                if (!IsDeclaredInFunction(
+                    check,
+                    root.Syntax,
+                    context.OwningSymbol,
+                    semanticModel,
+                    cancellationToken))
+                {
+                    continue;
+                }
+
+                sites.RemoveAll(site => site.Anchor is AnonymousFunctionExpressionSyntax);
+
+                if (sites.Count == 0)
+                {
+                    continue;
+                }
+            }
+
+            var graph = GetFunctionGraph(
                 context.GetControlFlowGraph(block),
-                check,
-                sites,
+                semanticModel,
+                root.Syntax,
+                check.Function,
                 cancellationToken);
+
+            if (graph is null)
+            {
+                continue;
+            }
+
+            var proven = TypeCheckFlow.ProveCasts(graph, check, sites, cancellationToken);
 
             if (proven.Count == 0)
             {
