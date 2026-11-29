@@ -1,0 +1,262 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace ChilliCream.Analyzers;
+
+public sealed partial class UsePatternVariableAnalyzer
+{
+    private static List<CastSite> GetCastSites(
+        SemanticModel semanticModel,
+        SyntaxNode block,
+        TypeCheck check,
+        CancellationToken cancellationToken)
+    {
+        List<CastSite> sites = [];
+
+        foreach (var cast in block.DescendantNodes().OfType<CastExpressionSyntax>())
+        {
+            var operand = cast.Expression;
+
+            while (operand is ParenthesizedExpressionSyntax parenthesized)
+            {
+                operand = parenthesized.Expression;
+            }
+
+            if (operand is not IdentifierNameSyntax identifier
+                || identifier.Identifier.ValueText != check.Variable.Name
+                || cast.SpanStart < check.Syntax.Span.End
+                || !IsInScope(cast, check.ScopeNode))
+            {
+                continue;
+            }
+
+            if (cast.Type is NullableTypeSyntax
+                || semanticModel.GetOperation(cast, cancellationToken)
+                    is not IConversionOperation { Type: { } castType } conversion
+                || !VariableAccess.IsReferenceTo(conversion.Operand, check.Variable)
+                || !SymbolEqualityComparer.IncludeNullability.Equals(
+                    castType.WithNullableAnnotation(NullableAnnotation.NotAnnotated),
+                    check.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)))
+            {
+                continue;
+            }
+
+            var kind = conversion.GetConversion();
+
+            if (!(kind.IsReference || kind.IsUnboxing || kind.IsIdentity)
+                || kind.IsUserDefined
+                || kind.IsDynamic)
+            {
+                continue;
+            }
+
+            ExpressionSyntax replaced = cast;
+
+            while (replaced.Parent is ParenthesizedExpressionSyntax parenthesized)
+            {
+                replaced = parenthesized;
+            }
+
+            if (!replaced.HasComment(replaced.Span)
+                && !replaced.HasDirective(replaced.Span)
+                && GetFunction(cast, block) == check.Function)
+            {
+                sites.Add(new CastSite(cast, replaced, cast));
+            }
+        }
+
+        return sites;
+    }
+
+    private static SyntaxNode GetFunction(SyntaxNode node, SyntaxNode block)
+    {
+        foreach (var ancestor in node.Ancestors())
+        {
+            if (ancestor == block)
+            {
+                break;
+            }
+
+            if (ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
+            {
+                return ancestor;
+            }
+        }
+
+        return block;
+    }
+
+    private static SyntaxNode? GetScopeNode(ExpressionSyntax check)
+    {
+        for (SyntaxNode? node = check; node is not null; node = node.Parent)
+        {
+            if (node is StatementSyntax
+                    or SwitchExpressionArmSyntax
+                    or ArrowExpressionClauseSyntax
+                    or EqualsValueClauseSyntax
+                || node.Parent is AnonymousFunctionExpressionSyntax)
+            {
+                return node;
+            }
+
+            if (node is not (ExpressionSyntax
+                or ArgumentSyntax
+                or ArgumentListSyntax
+                or BracketedArgumentListSyntax
+                or InterpolationSyntax
+                or AnonymousObjectMemberDeclaratorSyntax
+                or ExpressionElementSyntax
+                or SpreadElementSyntax
+                or WhenClauseSyntax { Parent: SwitchExpressionArmSyntax }))
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static TypeCheck? GetTypeCheck(OperationAnalysisContext context)
+    {
+        ExpressionSyntax syntax;
+        IOperation value;
+        ITypeSymbol type;
+        bool isNegated;
+
+        switch (context.Operation)
+        {
+            case IIsTypeOperation { Syntax: BinaryExpressionSyntax binary } isType:
+                (syntax, value, type, isNegated) =
+                    (binary, isType.ValueOperand, isType.TypeOperand, false);
+                break;
+
+            case IIsPatternOperation
+            {
+                Syntax: IsPatternExpressionSyntax
+                {
+                    Pattern: UnaryPatternSyntax
+                    {
+                        Pattern: TypePatternSyntax or ConstantPatternSyntax
+                    }
+                } isPatternExpression,
+                Pattern: INegatedPatternOperation { Pattern: ITypePatternOperation typePattern }
+            } isPattern:
+                (syntax, value, type, isNegated) =
+                    (isPatternExpression, isPattern.Value, typePattern.MatchedType, true);
+                break;
+
+            default:
+                return null;
+        }
+
+        if (syntax.SyntaxTree.Options is not CSharpParseOptions
+            {
+                LanguageVersion: >= LanguageVersion.CSharp7
+            })
+        {
+            return null;
+        }
+
+        var block = GetRoot(context.Operation).Syntax;
+        ISymbol variable;
+        ITypeSymbol variableType;
+
+        switch (value)
+        {
+            case ILocalReferenceOperation { Local: { IsRef: false, IsConst: false } local }
+                when IsDeclaredIn(local, block):
+                (variable, variableType) = (local, local.Type);
+                break;
+
+            case IParameterReferenceOperation { Parameter.RefKind: RefKind.None } reference
+                when SymbolEqualityComparer.Default.Equals(
+                        reference.Parameter.ContainingSymbol,
+                        context.ContainingSymbol)
+                    || IsDeclaredIn(reference.Parameter, block):
+                (variable, variableType) = (reference.Parameter, reference.Parameter.Type);
+                break;
+
+            default:
+                return null;
+        }
+
+        if (!variableType.IsReferenceType || !IsStableType(type))
+        {
+            return null;
+        }
+
+        var scopeNode = GetScopeNode(syntax);
+        var function = GetFunction(syntax, block);
+
+        if (scopeNode is null || function != block)
+        {
+            return null;
+        }
+
+        return new TypeCheck(syntax, variable, type, isNegated, scopeNode, function);
+    }
+
+    private static bool IsDeclaredIn(ISymbol symbol, SyntaxNode block)
+    {
+        return symbol.DeclaringSyntaxReferences.FirstOrDefault() is { } reference
+            && reference.SyntaxTree == block.SyntaxTree
+            && block.Span.Contains(reference.Span);
+    }
+
+    private static bool IsInScope(CastExpressionSyntax cast, SyntaxNode scopeNode)
+    {
+        if (scopeNode.Span.Contains(cast.Span))
+        {
+            return true;
+        }
+
+        if (scopeNode is not IfStatementSyntax ifStatement)
+        {
+            return false;
+        }
+
+        var statements = ifStatement.Parent switch
+        {
+            BlockSyntax parentBlock => parentBlock.Statements,
+            SwitchSectionSyntax section => section.Statements,
+            _ => default
+        };
+
+        return statements
+            .Skip(statements.IndexOf(ifStatement) + 1)
+            .Any(statement => statement.Span.Contains(cast.Span));
+    }
+
+    private static bool IsStableType(ITypeSymbol type)
+    {
+        if (type.TypeKind == TypeKind.Dynamic
+            || type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        {
+            return false;
+        }
+
+        return type.IsReferenceType
+            || type.TypeKind == TypeKind.Enum
+            || (type.TypeKind == TypeKind.Struct
+                && (type.IsReadOnly
+                    || type.SpecialType is SpecialType.System_Boolean
+                        or SpecialType.System_Char
+                        or SpecialType.System_SByte
+                        or SpecialType.System_Byte
+                        or SpecialType.System_Int16
+                        or SpecialType.System_UInt16
+                        or SpecialType.System_Int32
+                        or SpecialType.System_UInt32
+                        or SpecialType.System_Int64
+                        or SpecialType.System_UInt64
+                        or SpecialType.System_Decimal
+                        or SpecialType.System_Single
+                        or SpecialType.System_Double
+                        or SpecialType.System_IntPtr
+                        or SpecialType.System_UIntPtr
+                        or SpecialType.System_DateTime));
+    }
+}

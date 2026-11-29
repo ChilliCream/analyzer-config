@@ -36,4 +36,10 @@
   <data name="UseDeclaringTypeTitle" xml:space="preserve">
     <value>Access members through their declaring type</value>
   </data>
+  <data name="UsePatternVariableMessage" xml:space="preserve">
+    <value>Use a pattern variable instead of casting '{0}' to '{1}'</value>
+  </data>
+  <data name="UsePatternVariableTitle" xml:space="preserve">
+    <value>Use a pattern variable instead of a cast</value>
+  </data>
 </root>
