@@ -1,3 +1,7 @@
+# Each release in the shipped file repeats the release-tracking section headings, such as
+# `### New Rules`.
+MD024:
+  siblings_only: true
 # The release-tracking analyzer rejects a top-level heading (RS2007), so the files start with `;`
 # comments instead.
 MD041: false
