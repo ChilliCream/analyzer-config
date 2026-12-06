@@ -5,6 +5,23 @@ namespace ChilliCream.Analyzers.Tests;
 public sealed partial class UsePatternVariableAnalyzerTests
 {
     [Fact]
+    public async Task Analyze_Should_Report_When_TypeIsDateTimeOnNetStandard()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value) => {|#0:value is DateTime|} ? {|#1:((DateTime)value)|}.Year : 0;
+            """);
+
+        var test = CreateTest(source, ReferenceAssemblies.NetStandard.NetStandard20);
+        test.ExpectedDiagnostics.Add(
+            Diagnostic("value", "DateTime").WithLocation(0).WithLocation(1));
+
+        // act & assert
+        await test.RunAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Analyze_Should_Report_When_TypeIsEnum()
     {
         // arrange
@@ -142,12 +159,46 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_TypeIsDynamic()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value)
+            {
+                if (value is dynamic)
+                {
+                    return ((dynamic)value).Length;
+                }
+
+                return 0;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_TypeIsMutableStruct()
     {
         // arrange
         var source = WithChecks(
             """
             int M(object value) => value is Counter ? ((Counter)value).Value : 0;
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_TypeIsNullable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value) => value is Nullable<int> ? ((Nullable<int>)value).Value : 0;
             """);
 
         // act & assert

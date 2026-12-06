@@ -339,6 +339,69 @@ public sealed partial class UsePatternVariableAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_Should_ReportNothing_When_CheckDeclaresVariable()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value)
+            {
+                if (value is string text)
+                {
+                    return text.Length + ((string)value).Length;
+                }
+
+                return 0;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_CheckInAndPattern()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value)
+            {
+                if (value is string and { Length: > 0 })
+                {
+                    return ((string)value).Length;
+                }
+
+                return 0;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportNothing_When_CheckInParenthesizedPattern()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int M(object value)
+            {
+                if (value is (Group))
+                {
+                    return ((Group)value).Count;
+                }
+
+                return 0;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source);
+    }
+
+    [Fact]
     public async Task Analyze_Should_ReportNothing_When_CheckStoredInLocal()
     {
         // arrange

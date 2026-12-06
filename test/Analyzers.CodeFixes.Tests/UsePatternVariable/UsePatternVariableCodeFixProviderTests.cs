@@ -128,6 +128,39 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
         """;
 
     [Fact]
+    public async Task Fix_Should_DeclareVariable_When_GuardReturnsEarly()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            int Count(object value)
+            {
+                if ({|#0:value is not Group|})
+                {
+                    return 0;
+                }
+
+                return ((Group)value).Count;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            int Count(object value)
+            {
+                if (value is not Group group)
+                {
+                    return 0;
+                }
+
+                return group.Count;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
     public async Task Fix_Should_DeclareVariable_When_NegatedCheck()
     {
         // arrange
@@ -337,6 +370,35 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
 
         // act & assert
         await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_ReplaceArgument_When_CastIsCallerArgumentExpression()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void Check(object value)
+            {
+                if ({|#0:value is string|})
+                {
+                    ArgumentException.ThrowIfNullOrEmpty((string)value);
+                }
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            void Check(object value)
+            {
+                if (value is string v)
+                {
+                    ArgumentException.ThrowIfNullOrEmpty(v);
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "string").WithLocation(0));
     }
 
     [Fact]

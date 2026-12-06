@@ -549,6 +549,108 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
     }
 
     [Fact]
+    public async Task Fix_Should_Replace_When_DeclaredWithAwaitUsing()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            public sealed class AsyncHandle : IAsyncDisposable
+            {
+                public int Id => 1;
+
+                public ValueTask DisposeAsync() => default;
+            }
+
+            async Task<int> M(object value)
+            {
+                if ({|#0:value is not AsyncHandle|})
+                {
+                    return 0;
+                }
+
+                await using var current = (AsyncHandle)value;
+
+                return current.Id;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            public sealed class AsyncHandle : IAsyncDisposable
+            {
+                public int Id => 1;
+
+                public ValueTask DisposeAsync() => default;
+            }
+
+            async Task<int> M(object value)
+            {
+                if (value is not AsyncHandle asyncHandle)
+                {
+                    return 0;
+                }
+
+                await using var current = asyncHandle;
+
+                return current.Id;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "AsyncHandle").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_DeclaredWithUsing()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            public sealed class Handle : IDisposable
+            {
+                public int Id => 1;
+
+                public void Dispose() { }
+            }
+
+            int M(object value)
+            {
+                if ({|#0:value is not Handle|})
+                {
+                    return 0;
+                }
+
+                using var current = (Handle)value;
+
+                return current.Id;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            public sealed class Handle : IDisposable
+            {
+                public int Id => 1;
+
+                public void Dispose() { }
+            }
+
+            int M(object value)
+            {
+                if (value is not Handle handle)
+                {
+                    return 0;
+                }
+
+                using var current = handle;
+
+                return current.Id;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Handle").WithLocation(0));
+    }
+
+    [Fact]
     public async Task Fix_Should_Replace_When_DirectiveAboveDeclaration()
     {
         // arrange
