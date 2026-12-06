@@ -8,6 +8,37 @@ namespace ChilliCream.Analyzers;
 
 internal static class VariableAccess
 {
+    public static bool CanRunAgainByJump(SyntaxNode node)
+    {
+        var statementList = node
+            .Ancestors()
+            .FirstOrDefault(ancestor => ancestor is BlockSyntax
+                or SwitchSectionSyntax
+                or CompilationUnitSyntax);
+
+        return statementList switch
+        {
+            BlockSyntax block => HasJumpToLabel(block, block.Statements),
+            SwitchSectionSyntax { Parent: SwitchStatementSyntax switchStatement }
+                => HasJumpToLabel(
+                        switchStatement,
+                        switchStatement.Sections.SelectMany(section => section.Statements))
+                    || switchStatement
+                        .DescendantNodes()
+                        .OfType<GotoStatementSyntax>()
+                        .Any(jump => jump.Kind() is SyntaxKind.GotoCaseStatement
+                                or SyntaxKind.GotoDefaultStatement
+                            && jump.FirstAncestorOrSelf<SwitchStatementSyntax>()
+                                == switchStatement),
+            CompilationUnitSyntax compilationUnit => HasJumpToLabel(
+                compilationUnit,
+                compilationUnit.Members
+                    .OfType<GlobalStatementSyntax>()
+                    .Select(member => member.Statement)),
+            _ => false
+        };
+    }
+
     public static bool HasAliasOrCapturedWrite(IOperation block, ISymbol variable)
     {
         var declaration = variable.DeclaringSyntaxReferences.FirstOrDefault();
@@ -28,7 +59,10 @@ internal static class VariableAccess
 
     public static bool HasWriteAfterDeclaration(IOperation block, ISymbol variable)
     {
-        return (variable is ILocalSymbol local && IsRedeclaredByJump(local))
+        return (variable is ILocalSymbol local
+                && local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax()
+                    is { } declaration
+                && CanRunAgainByJump(declaration))
             || block
                 .Descendants()
                 .Any(descendant => IsReferenceTo(descendant, variable)
@@ -54,6 +88,22 @@ internal static class VariableAccess
             { Kind: OperationKind.None or OperationKind.Invalid } => true,
             _ => false
         };
+    }
+
+    public static bool IsInCapturingFunction(IOperation reference, SyntaxReference? declaration)
+    {
+        for (var operation = reference.Parent; operation is not null; operation = operation.Parent)
+        {
+            if (operation is IAnonymousFunctionOperation or ILocalFunctionOperation
+                && (declaration is null
+                    || declaration.SyntaxTree != operation.Syntax.SyntaxTree
+                    || !operation.Syntax.Span.Contains(declaration.Span)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool IsReferenceTo(IOperation operation, ISymbol variable)
@@ -153,55 +203,6 @@ internal static class VariableAccess
                 .Any(jump => jump.IsKind(SyntaxKind.GotoStatement)
                     && jump.Expression is IdentifierNameSyntax label
                     && labels.Contains(label.Identifier.ValueText));
-    }
-
-    private static bool IsInCapturingFunction(IOperation reference, SyntaxReference? declaration)
-    {
-        for (var operation = reference.Parent; operation is not null; operation = operation.Parent)
-        {
-            if (operation is IAnonymousFunctionOperation or ILocalFunctionOperation
-                && (declaration is null
-                    || declaration.SyntaxTree != operation.Syntax.SyntaxTree
-                    || !operation.Syntax.Span.Contains(declaration.Span)))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool IsRedeclaredByJump(ILocalSymbol local)
-    {
-        var statementList = local.DeclaringSyntaxReferences
-            .FirstOrDefault()
-            ?.GetSyntax()
-            .Ancestors()
-            .FirstOrDefault(node => node is BlockSyntax
-                or SwitchSectionSyntax
-                or CompilationUnitSyntax);
-
-        return statementList switch
-        {
-            BlockSyntax block => HasJumpToLabel(block, block.Statements),
-            SwitchSectionSyntax { Parent: SwitchStatementSyntax switchStatement }
-                => HasJumpToLabel(
-                        switchStatement,
-                        switchStatement.Sections.SelectMany(section => section.Statements))
-                    || switchStatement
-                        .DescendantNodes()
-                        .OfType<GotoStatementSyntax>()
-                        .Any(jump => jump.Kind() is SyntaxKind.GotoCaseStatement
-                                or SyntaxKind.GotoDefaultStatement
-                            && jump.FirstAncestorOrSelf<SwitchStatementSyntax>()
-                                == switchStatement),
-            CompilationUnitSyntax compilationUnit => HasJumpToLabel(
-                compilationUnit,
-                compilationUnit.Members
-                    .OfType<GlobalStatementSyntax>()
-                    .Select(member => member.Statement)),
-            _ => false
-        };
     }
 
     private static bool IsWriteAfterDeclaration(IOperation reference)

@@ -99,8 +99,7 @@ internal static class PatternVariableFix
 
     private static DeclarationPatternSyntax CreateDeclarationPattern(TypeSyntax type, string name)
     {
-        return SyntaxFactory
-            .DeclarationPattern(
+        return DeclarationPattern(
                 type.WithTrailingTrivia(Space),
                 SingleVariableDesignation(Identifier(name)))
             .WithTrailingTrivia(type.GetTrailingTrivia());
@@ -253,6 +252,23 @@ internal static class PatternVariableFix
             && !statement.HasDirective(statement.FullSpan);
     }
 
+    private static bool IsCapturedIn(
+        ILocalSymbol local,
+        BlockSyntax branch,
+        SemanticModel semanticModel,
+        CancellationToken cancellationToken)
+    {
+        var declaration = local.DeclaringSyntaxReferences.FirstOrDefault();
+
+        return branch
+            .DescendantNodes()
+            .OfType<IdentifierNameSyntax>()
+            .Any(identifier => identifier.Identifier.ValueText == local.Name
+                && semanticModel.GetOperation(identifier, cancellationToken) is { } reference
+                && VariableAccess.IsReferenceTo(reference, local)
+                && VariableAccess.IsInCapturingFunction(reference, declaration));
+    }
+
     private static bool IsFoldable(
         SemanticModel semanticModel,
         IfStatementSyntax ifStatement,
@@ -276,6 +292,9 @@ internal static class PatternVariableFix
             && HasCheckedType(statement.Declaration, local, type)
             && IsNeverWrittenOrAliased(semanticModel, member, local, cancellationToken)
             && (branch is null || IsNameFreeOutside(member, branch, local.Name))
+            && (branch is null
+                || !VariableAccess.CanRunAgainByJump(ifStatement)
+                || !IsCapturedIn(local, branch, semanticModel, cancellationToken))
             && IsNotShadowedAtEveryCast(semanticModel, local, otherCasts);
     }
 

@@ -37,17 +37,28 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterOperationBlockStartAction(AnalyzeOperationBlockStart);
+        context.RegisterCompilationStartAction(AnalyzeCompilationStart);
     }
 
-    private static void AnalyzeOperationBlockStart(OperationBlockStartAnalysisContext context)
+    private static void AnalyzeCompilationStart(CompilationStartAnalysisContext context)
+    {
+        var lambdaExpression = context.Compilation
+            .GetTypeByMetadataName(LambdaExpressionMetadataName);
+
+        context.RegisterOperationBlockStartAction(
+            blockContext => AnalyzeOperationBlockStart(blockContext, lambdaExpression));
+    }
+
+    private static void AnalyzeOperationBlockStart(
+        OperationBlockStartAnalysisContext context,
+        INamedTypeSymbol? lambdaExpression)
     {
         var checks = new ConcurrentQueue<TypeCheck>();
 
         context.RegisterOperationAction(
             operationContext =>
             {
-                if (GetTypeCheck(operationContext) is { } check)
+                if (GetTypeCheck(operationContext, lambdaExpression) is { } check)
                 {
                     checks.Enqueue(check);
                 }
@@ -55,7 +66,7 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
             OperationKind.IsType,
             OperationKind.IsPattern);
         context.RegisterOperationBlockEndAction(
-            blockContext => ReportProvenChecks(blockContext, checks));
+            blockContext => ReportProvenChecks(blockContext, checks, lambdaExpression));
     }
 
     private static ControlFlowGraph? GetFunctionGraph(
@@ -155,9 +166,11 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
 
     private static void ReportProvenChecks(
         OperationBlockAnalysisContext context,
-        IEnumerable<TypeCheck> checks)
+        IEnumerable<TypeCheck> checks,
+        INamedTypeSymbol? lambdaExpression)
     {
         var cancellationToken = context.CancellationToken;
+        var castsByRoot = new Dictionary<SyntaxNode, ILookup<string, CastExpressionSyntax>>();
         List<(TypeCheck Check, List<CastSite> Proven)> results = [];
 
         foreach (var check in checks)
@@ -177,7 +190,19 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
             }
 
             var root = GetRoot(block);
-            var sites = GetCastSites(semanticModel, root.Syntax, check, cancellationToken);
+
+            if (!castsByRoot.TryGetValue(root.Syntax, out var casts))
+            {
+                casts = GetCastsByOperand(root.Syntax);
+                castsByRoot.Add(root.Syntax, casts);
+            }
+
+            var sites = GetCastSites(
+                casts[check.Variable.Name],
+                check,
+                semanticModel,
+                lambdaExpression,
+                cancellationToken);
 
             if (sites.Count == 0 || VariableAccess.HasAliasOrCapturedWrite(root, check.Variable))
             {

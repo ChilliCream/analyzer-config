@@ -49,21 +49,30 @@ public sealed partial class UsePatternVariableAnalyzer
         return null;
     }
 
+    private static ILookup<string, CastExpressionSyntax> GetCastsByOperand(SyntaxNode root)
+    {
+        return root
+            .DescendantNodes()
+            .OfType<CastExpressionSyntax>()
+            .Select(cast => (Cast: cast, Operand: cast.Expression.WalkDownParentheses()))
+            .Where(pair => pair.Operand is IdentifierNameSyntax)
+            .ToLookup(
+                pair => ((IdentifierNameSyntax)pair.Operand).Identifier.ValueText,
+                pair => pair.Cast);
+    }
+
     private static List<CastSite> GetCastSites(
-        SemanticModel semanticModel,
-        SyntaxNode block,
+        IEnumerable<CastExpressionSyntax> casts,
         TypeCheck check,
+        SemanticModel semanticModel,
+        INamedTypeSymbol? lambdaExpression,
         CancellationToken cancellationToken)
     {
         List<CastSite> sites = [];
-        var lambdaExpression = semanticModel.Compilation
-            .GetTypeByMetadataName(LambdaExpressionMetadataName);
 
-        foreach (var cast in block.DescendantNodes().OfType<CastExpressionSyntax>())
+        foreach (var cast in casts)
         {
-            if (cast.Expression.WalkDownParentheses() is not IdentifierNameSyntax identifier
-                || identifier.Identifier.ValueText != check.Variable.Name
-                || cast.SpanStart < check.Syntax.Span.End
+            if (cast.SpanStart < check.Syntax.Span.End
                 || !IsInScope(cast, check.ScopeNode)
                 || IsIde0020Initializer(cast))
             {
@@ -206,7 +215,9 @@ public sealed partial class UsePatternVariableAnalyzer
         return null;
     }
 
-    private static TypeCheck? GetTypeCheck(OperationAnalysisContext context)
+    private static TypeCheck? GetTypeCheck(
+        OperationAnalysisContext context,
+        INamedTypeSymbol? lambdaExpression)
     {
         ExpressionSyntax syntax;
         IOperation value;
@@ -288,9 +299,6 @@ public sealed partial class UsePatternVariableAnalyzer
         {
             return null;
         }
-
-        var lambdaExpression = context.Compilation
-            .GetTypeByMetadataName(LambdaExpressionMetadataName);
 
         if (GetExpressionTrees(context.Operation, lambdaExpression).Any())
         {

@@ -1,7 +1,57 @@
+using Microsoft.CodeAnalysis;
+
 namespace ChilliCream.Analyzers.Tests;
 
 public sealed partial class UsePatternVariableCodeFixProviderTests
 {
+    [Fact]
+    public async Task Fix_Should_FoldDeclaration_When_GotoRunsIfAgainWithoutCapture()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            void M(object value)
+            {
+                var round = 0;
+
+            again:
+                if ({|#0:value is Group|})
+                {
+                    Use(1);
+                    var current = (Group)value;
+                    Use(current.Count);
+                }
+
+                if (++round < 3)
+                {
+                    goto again;
+                }
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            void M(object value)
+            {
+                var round = 0;
+
+            again:
+                if (value is Group current)
+                {
+                    Use(1);
+                    Use(current.Count);
+                }
+
+                if (++round < 3)
+                {
+                    goto again;
+                }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
     [Fact]
     public async Task Fix_Should_FoldDeclaration_When_GuardThenDeclaration()
     {
@@ -119,6 +169,46 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
                     default:
                         return 0;
                 }
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_FoldDeclaration_When_LambdaCapturesLocalWithoutJump()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+                if ({|#0:value is Group|})
+                {
+                    Use(1);
+                    var current = (Group)value;
+                    counts.Add(() => current.Count);
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+                if (value is Group current)
+                {
+                    Use(1);
+                    counts.Add(() => current.Count);
+                }
+
+                return counts;
             }
             """);
 
@@ -735,6 +825,309 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
     }
 
     [Fact]
+    public async Task Fix_Should_Replace_When_GotoCaseRunsIfAgainAndLambdaCapturesLocal()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    case 1:
+                        if ({|#0:value is Group|})
+                        {
+                            Use(1);
+                            var current = (Group)value;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto case 1;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    case 1:
+                        if (value is Group group)
+                        {
+                            Use(1);
+                            var current = group;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto case 1;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_GotoDefaultRunsIfAgainAndLambdaCapturesLocal()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    default:
+                        if ({|#0:value is Group|})
+                        {
+                            Use(1);
+                            var current = (Group)value;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto default;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    default:
+                        if (value is Group group)
+                        {
+                            Use(1);
+                            var current = group;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto default;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_GotoRunsIfAgainAndLambdaCapturesLocal()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+            again:
+                if ({|#0:value is Group|})
+                {
+                    Use(1);
+                    var current = (Group)value;
+                    counts.Add(() => current.Count);
+                }
+
+                if (counts.Count < 3)
+                {
+                    goto again;
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+            again:
+                if (value is Group group)
+                {
+                    Use(1);
+                    var current = group;
+                    counts.Add(() => current.Count);
+                }
+
+                if (counts.Count < 3)
+                {
+                    goto again;
+                }
+
+                return counts;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_GotoRunsIfAgainAndLambdaCapturesLocalInElse()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+            again:
+                if ({|#0:value is not Group|})
+                {
+                    Use(1);
+                }
+                else
+                {
+                    var current = (Group)value;
+                    counts.Add(() => current.Count);
+                }
+
+                if (counts.Count < 3)
+                {
+                    goto again;
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value)
+            {
+                var counts = new List<Func<int>>();
+
+            again:
+                if (value is not Group group)
+                {
+                    Use(1);
+                }
+                else
+                {
+                    var current = group;
+                    counts.Add(() => current.Count);
+                }
+
+                if (counts.Count < 3)
+                {
+                    goto again;
+                }
+
+                return counts;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_GotoSwitchLabelRunsIfAgainAndLambdaCapturesLocal()
+    {
+        // arrange
+        var source = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    case 1:
+                    again:
+                        if ({|#0:value is Group|})
+                        {
+                            Use(1);
+                            var current = (Group)value;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto again;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+        var fixedSource = WithChecks(
+            """
+            List<Func<int>> M(object value, int mode)
+            {
+                var counts = new List<Func<int>>();
+
+                switch (mode)
+                {
+                    case 1:
+                    again:
+                        if (value is Group group)
+                        {
+                            Use(1);
+                            var current = group;
+                            counts.Add(() => current.Count);
+                        }
+
+                        if (counts.Count < 3)
+                        {
+                            goto again;
+                        }
+
+                        break;
+                }
+
+                return counts;
+            }
+            """);
+
+        // act & assert
+        await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
     public async Task Fix_Should_Replace_When_LambdaLocalShadowsLocal()
     {
         // arrange
@@ -945,6 +1338,59 @@ public sealed partial class UsePatternVariableCodeFixProviderTests
 
         // act & assert
         await VerifyAsync(source, fixedSource, Diagnostic("value", "Group").WithLocation(0));
+    }
+
+    [Fact]
+    public async Task Fix_Should_Replace_When_TopLevelGotoRunsIfAgainAndLambdaCapturesLocal()
+    {
+        // arrange
+        const string source =
+            """
+            using System;
+            using System.Collections.Generic;
+
+            object value = args.Length > 0 ? args[0] : 1;
+            var lengths = new List<Func<int>>();
+
+            again:
+            if ({|#0:value is string|})
+            {
+                Console.WriteLine();
+                var text = (string)value;
+                lengths.Add(() => text.Length);
+            }
+
+            if (lengths.Count < 3)
+            {
+                goto again;
+            }
+            """;
+        const string fixedSource =
+            """
+            using System;
+            using System.Collections.Generic;
+
+            object value = args.Length > 0 ? args[0] : 1;
+            var lengths = new List<Func<int>>();
+
+            again:
+            if (value is string v)
+            {
+                Console.WriteLine();
+                var text = v;
+                lengths.Add(() => text.Length);
+            }
+
+            if (lengths.Count < 3)
+            {
+                goto again;
+            }
+            """;
+        var test = CreateTest(source, fixedSource, Diagnostic("value", "string").WithLocation(0));
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+
+        // act & assert
+        await test.RunAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
