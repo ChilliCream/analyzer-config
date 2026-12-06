@@ -14,6 +14,8 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
     private const string HelpLinkUri =
         "https://github.com/ChilliCream/analyzer-config/blob/main/docs/rules/CCA0005.md";
 
+    private const string LambdaExpressionMetadataName = "System.Linq.Expressions.LambdaExpression";
+
     private static readonly DiagnosticDescriptor s_rule = new(
         DiagnosticIds.UsePatternVariable,
         new LocalizableResourceString(
@@ -156,6 +158,7 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
         IEnumerable<TypeCheck> checks)
     {
         var cancellationToken = context.CancellationToken;
+        List<(TypeCheck Check, List<CastSite> Proven)> results = [];
 
         foreach (var check in checks)
         {
@@ -220,6 +223,32 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
+            results.Add((check, proven));
+        }
+
+        var owners = new Dictionary<CastExpressionSyntax, TypeCheck>();
+
+        foreach (var (check, proven) in results)
+        {
+            foreach (var site in proven)
+            {
+                if (!owners.TryGetValue(site.Cast, out var owner)
+                    || check.Syntax.SpanStart > owner.Syntax.SpanStart)
+                {
+                    owners[site.Cast] = check;
+                }
+            }
+        }
+
+        foreach (var (check, proven) in results.OrderBy(result => result.Check.Syntax.SpanStart))
+        {
+            var owned = proven.Where(site => owners[site.Cast] == check).ToList();
+
+            if (owned.Count == 0)
+            {
+                continue;
+            }
+
             var typeText = check.Syntax is BinaryExpressionSyntax binary
                 ? binary.Right.ToString()
                 : ((UnaryPatternSyntax)((IsPatternExpressionSyntax)check.Syntax).Pattern)
@@ -230,7 +259,7 @@ public sealed partial class UsePatternVariableAnalyzer : DiagnosticAnalyzer
                 Diagnostic.Create(
                     s_rule,
                     check.Syntax.GetLocation(),
-                    proven.Select(site => site.Replaced.GetLocation()),
+                    owned.Select(site => site.Replaced.GetLocation()),
                     check.Variable.Name,
                     typeText));
         }

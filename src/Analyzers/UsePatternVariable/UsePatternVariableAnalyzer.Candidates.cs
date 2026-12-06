@@ -8,6 +8,19 @@ namespace ChilliCream.Analyzers;
 
 public sealed partial class UsePatternVariableAnalyzer
 {
+    private static bool DerivesFrom(ITypeSymbol type, INamedTypeSymbol baseType)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current, baseType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static SyntaxNode? GetAnchor(IOperation cast, SyntaxNode function)
     {
         var anchor = cast.Syntax;
@@ -43,20 +56,16 @@ public sealed partial class UsePatternVariableAnalyzer
         CancellationToken cancellationToken)
     {
         List<CastSite> sites = [];
+        var lambdaExpression = semanticModel.Compilation
+            .GetTypeByMetadataName(LambdaExpressionMetadataName);
 
         foreach (var cast in block.DescendantNodes().OfType<CastExpressionSyntax>())
         {
-            var operand = cast.Expression;
-
-            while (operand is ParenthesizedExpressionSyntax parenthesized)
-            {
-                operand = parenthesized.Expression;
-            }
-
-            if (operand is not IdentifierNameSyntax identifier
+            if (cast.Expression.WalkDownParentheses() is not IdentifierNameSyntax identifier
                 || identifier.Identifier.ValueText != check.Variable.Name
                 || cast.SpanStart < check.Syntax.Span.End
-                || !IsInScope(cast, check.ScopeNode))
+                || !IsInScope(cast, check.ScopeNode)
+                || IsIde0020Initializer(cast))
             {
                 continue;
             }
@@ -64,6 +73,8 @@ public sealed partial class UsePatternVariableAnalyzer
             if (cast.Type is NullableTypeSyntax
                 || semanticModel.GetOperation(cast, cancellationToken)
                     is not IConversionOperation { Type: { } castType } conversion
+                || GetExpressionTrees(conversion, lambdaExpression).Any(
+                    tree => !tree.Syntax.Span.Contains(check.Syntax.Span))
                 || !VariableAccess.IsReferenceTo(conversion.Operand, check.Variable)
                 || !SymbolEqualityComparer.IncludeNullability.Equals(
                     castType.WithNullableAnnotation(NullableAnnotation.NotAnnotated),
@@ -81,12 +92,7 @@ public sealed partial class UsePatternVariableAnalyzer
                 continue;
             }
 
-            ExpressionSyntax replaced = cast;
-
-            while (replaced.Parent is ParenthesizedExpressionSyntax parenthesized)
-            {
-                replaced = parenthesized;
-            }
+            var replaced = cast.WalkUpParentheses();
 
             if (!replaced.HasComment(replaced.Span)
                 && !replaced.HasDirective(replaced.Span)
@@ -97,6 +103,29 @@ public sealed partial class UsePatternVariableAnalyzer
         }
 
         return sites;
+    }
+
+    private static IEnumerable<IAnonymousFunctionOperation> GetExpressionTrees(
+        IOperation operation,
+        INamedTypeSymbol? lambdaExpression)
+    {
+        for (var ancestor = operation.Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (ancestor is not IAnonymousFunctionOperation
+                {
+                    Parent: IConversionOperation conversion
+                } function)
+            {
+                continue;
+            }
+
+            if (lambdaExpression is null
+                || (conversion.Type is { } conversionType
+                    && DerivesFrom(conversionType, lambdaExpression)))
+            {
+                yield return function;
+            }
+        }
     }
 
     private static SyntaxNode GetFunction(SyntaxNode node, SyntaxNode block)
@@ -115,6 +144,36 @@ public sealed partial class UsePatternVariableAnalyzer
         }
 
         return block;
+    }
+
+    private static CastExpressionSyntax? GetIde0020Cast(BinaryExpressionSyntax isExpression)
+    {
+        if (isExpression.Parent is not IfStatementSyntax { Statement: BlockSyntax block })
+        {
+            return null;
+        }
+
+        if (block.Statements.FirstOrDefault() is TryStatementSyntax tryStatement)
+        {
+            block = tryStatement.Block;
+        }
+
+        if (block.Statements.FirstOrDefault() is not LocalDeclarationStatementSyntax
+            {
+                Declaration.Variables: { Count: 1 } variables
+            }
+            || variables[0].Initializer?.Value.WalkDownParentheses()
+                is not CastExpressionSyntax cast
+            || !SyntaxFactory.AreEquivalent(
+                isExpression.Left.WalkDownParentheses(),
+                cast.Expression.WalkDownParentheses(),
+                topLevel: false)
+            || !SyntaxFactory.AreEquivalent(isExpression.Right, cast.Type, topLevel: false))
+        {
+            return null;
+        }
+
+        return cast;
     }
 
     private static SyntaxNode? GetScopeNode(ExpressionSyntax check)
@@ -224,6 +283,20 @@ public sealed partial class UsePatternVariableAnalyzer
             return null;
         }
 
+        if (syntax is BinaryExpressionSyntax isExpression
+            && GetIde0020Cast(isExpression) is not null)
+        {
+            return null;
+        }
+
+        var lambdaExpression = context.Compilation
+            .GetTypeByMetadataName(LambdaExpressionMetadataName);
+
+        if (GetExpressionTrees(context.Operation, lambdaExpression).Any())
+        {
+            return null;
+        }
+
         return new TypeCheck(syntax, variable, type, isNegated, scopeNode, function);
     }
 
@@ -232,6 +305,35 @@ public sealed partial class UsePatternVariableAnalyzer
         return symbol.DeclaringSyntaxReferences.FirstOrDefault() is { } reference
             && reference.SyntaxTree == block.SyntaxTree
             && block.Span.Contains(reference.Span);
+    }
+
+    private static bool IsIde0020Initializer(CastExpressionSyntax cast)
+    {
+        if (cast.WalkUpParentheses().Parent is not EqualsValueClauseSyntax
+            {
+                Parent: VariableDeclaratorSyntax
+                {
+                    Parent: VariableDeclarationSyntax
+                    {
+                        Parent: LocalDeclarationStatementSyntax { Parent: BlockSyntax block }
+                    }
+                }
+            })
+        {
+            return false;
+        }
+
+        var ifStatement = block.Parent switch
+        {
+            IfStatementSyntax statement => statement,
+            TryStatementSyntax { Parent: BlockSyntax { Parent: IfStatementSyntax statement } }
+                => statement,
+            _ => null
+        };
+
+        return ifStatement?.Condition is BinaryExpressionSyntax isExpression
+            && isExpression.IsKind(SyntaxKind.IsExpression)
+            && GetIde0020Cast(isExpression) == cast;
     }
 
     private static bool IsInScope(CastExpressionSyntax cast, SyntaxNode scopeNode)
