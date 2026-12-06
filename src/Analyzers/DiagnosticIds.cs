@@ -9,4 +9,6 @@ internal static class DiagnosticIds
     public const string UseDeclaringType = "CCA0003";
 
     public const string RemoveThisQualification = "CCA0004";
+
+    public const string UsePatternVariable = "CCA0005";
 }

@@ -92,5 +92,17 @@ namespace ChilliCream.Analyzers {
                 return ResourceManager.GetString("UseDeclaringTypeTitle", resourceCulture);
             }
         }
+
+        internal static string UsePatternVariableMessage {
+            get {
+                return ResourceManager.GetString("UsePatternVariableMessage", resourceCulture);
+            }
+        }
+
+        internal static string UsePatternVariableTitle {
+            get {
+                return ResourceManager.GetString("UsePatternVariableTitle", resourceCulture);
+            }
+        }
     }
 }

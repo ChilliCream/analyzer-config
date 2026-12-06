@@ -68,5 +68,11 @@ namespace ChilliCream.Analyzers {
                 return ResourceManager.GetString("UseDeclaringTypeCodeFixTitle", resourceCulture);
             }
         }
+
+        internal static string UsePatternVariableCodeFixTitle {
+            get {
+                return ResourceManager.GetString("UsePatternVariableCodeFixTitle", resourceCulture);
+            }
+        }
     }
 }

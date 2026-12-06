@@ -24,4 +24,7 @@
   <data name="UseDeclaringTypeCodeFixTitle" xml:space="preserve">
     <value>Use the declaring type</value>
   </data>
+  <data name="UsePatternVariableCodeFixTitle" xml:space="preserve">
+    <value>Use a pattern variable</value>
+  </data>
 </root>

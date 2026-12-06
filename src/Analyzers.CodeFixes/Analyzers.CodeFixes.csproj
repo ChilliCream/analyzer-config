@@ -14,6 +14,8 @@
   <ItemGroup>
     <Compile Include="../Analyzers/DiagnosticIds.cs" Link="DiagnosticIds.cs" />
     <Compile Include="../Analyzers/DiagnosticProperties.cs" Link="DiagnosticProperties.cs" />
+    <Compile Include="../Analyzers/Shared/SyntaxNodeExtensions.cs" Link="SyntaxNodeExtensions.cs" />
+    <Compile Include="../Analyzers/UsePatternVariable/VariableAccess.cs" Link="VariableAccess.cs" />
   </ItemGroup>
 
   <ItemGroup>

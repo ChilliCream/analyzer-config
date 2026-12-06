@@ -7,6 +7,29 @@ namespace ChilliCream.Analyzers;
 
 internal static class SyntaxNodeExtensions
 {
+    extension(ExpressionSyntax expression)
+    {
+        public ExpressionSyntax WalkDownParentheses()
+        {
+            while (expression is ParenthesizedExpressionSyntax parenthesized)
+            {
+                expression = parenthesized.Expression;
+            }
+
+            return expression;
+        }
+
+        public ExpressionSyntax WalkUpParentheses()
+        {
+            while (expression.Parent is ParenthesizedExpressionSyntax parenthesized)
+            {
+                expression = parenthesized;
+            }
+
+            return expression;
+        }
+    }
+
     extension(SyntaxNode node)
     {
         public CrefSyntax? GetTopCref()
