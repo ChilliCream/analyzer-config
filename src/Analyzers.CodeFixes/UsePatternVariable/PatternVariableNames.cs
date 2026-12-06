@@ -65,18 +65,23 @@ internal static class PatternVariableNames
             + name.Substring(word.Index + word.Length);
     }
 
+    public static SyntaxNode GetEnclosingMember(SyntaxNode node)
+    {
+        return node
+            .Ancestors()
+            .First(ancestor => ancestor is MemberDeclarationSyntax and not GlobalStatementSyntax
+                or CompilationUnitSyntax);
+    }
+
     public static string GetUniqueName(
         SemanticModel semanticModel,
         ExpressionSyntax check,
-        ITypeSymbol type)
+        ITypeSymbol type,
+        IReadOnlyCollection<string> reservedNames)
     {
         var baseName = GetBaseName(type);
-        var member = check
-            .Ancestors()
-            .First(node => node is MemberDeclarationSyntax and not GlobalStatementSyntax
-                or CompilationUnitSyntax);
         var identifiers = new HashSet<string>(
-            member
+            GetEnclosingMember(check)
                 .DescendantTokens()
                 .Where(token => token.IsKind(SyntaxKind.IdentifierToken))
                 .Select(token => token.ValueText));
@@ -107,7 +112,8 @@ internal static class PatternVariableNames
                     && (contextualKind is SyntaxKind.WhereKeyword
                         || !SyntaxFacts.IsQueryContextualKeyword(contextualKind)))
                 || !semanticModel.LookupSymbols(check.SpanStart, name: candidate).IsEmpty
-                || identifiers.Contains(candidate);
+                || identifiers.Contains(candidate)
+                || reservedNames.Contains(candidate);
         }
     }
 }

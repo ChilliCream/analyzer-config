@@ -86,13 +86,51 @@ public sealed class UsePatternVariableCodeFixProvider : CodeFixProvider
                 (original, rewritten) => rewritten.WithAdditionalAnnotations(
                     annotations[original])));
 
-        foreach (var (checkAnnotation, castAnnotation) in fixes)
+        var reservedNames = await GetReservedNamesAsync(document, fixes, cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var ((checkAnnotation, castAnnotation), names) in fixes.Zip(
+            reservedNames,
+            (fix, names) => (fix, names)))
         {
             document = await PatternVariableFix
-                .ApplyAsync(document, checkAnnotation, castAnnotation, cancellationToken)
+                .ApplyAsync(document, checkAnnotation, castAnnotation, names, cancellationToken)
                 .ConfigureAwait(false);
         }
 
         return document;
+    }
+
+    private static async Task<IEnumerable<IReadOnlyCollection<string>>> GetReservedNamesAsync(
+        Document document,
+        List<(SyntaxAnnotation Check, SyntaxAnnotation Cast)> fixes,
+        CancellationToken cancellationToken)
+    {
+        var semanticModel = await document
+            .GetSemanticModelAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (semanticModel is null)
+        {
+            return Enumerable.Repeat<IReadOnlyCollection<string>>([], fixes.Count);
+        }
+
+        var generatedNames = fixes.ConvertAll(
+            fix => PatternVariableFix.GetGeneratedBaseName(
+                semanticModel,
+                fix.Check,
+                fix.Cast,
+                cancellationToken));
+        var sharedNames = new HashSet<(string BaseName, SyntaxNode Member)>(
+            generatedNames
+                .OfType<(string BaseName, SyntaxNode Member)>()
+                .GroupBy(name => name)
+                .Where(group => group.Count() > 1)
+                .Select(group => group.Key));
+
+        return generatedNames.Select(IReadOnlyCollection<string> (name) =>
+            name is { } generatedName && sharedNames.Contains(generatedName)
+                ? [generatedName.BaseName]
+                : []);
     }
 }
