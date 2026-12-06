@@ -44,6 +44,9 @@ dotnet_diagnostic.CA1834.severity = warning
 dotnet_diagnostic.CA1836.severity = warning
 # Use 'string.Method(char)' instead of 'string.Method(string)' for string with single char.
 dotnet_diagnostic.CA1866.severity = warning
+# Do not directly await a Task.
+dotnet_diagnostic.CA2007.severity = warning
+dotnet_code_quality.CA2007.output_kind = DynamicallyLinkedLibrary
 
 ## Style rules ##
 # https://docs.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/
