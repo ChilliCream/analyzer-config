@@ -258,3 +258,9 @@ dotnet_diagnostic.RCS9003.severity = warning
 
 # Use GeneratedRegexAttribute to generate the regular expression implementation at compile time.
 dotnet_diagnostic.SYSLIB1045.severity = warning
+
+## xUnit ##
+# https://xunit.net/xunit.analyzers/rules/
+
+# Do not use collection methods for single-item collections.
+dotnet_diagnostic.xUnit2023.severity = warning
