@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace ChilliCream.Analyzers;
 
-internal static class VariableAccess
+public static class VariableAccess
 {
     public static bool CanRunAgainByJump(SyntaxNode node)
     {

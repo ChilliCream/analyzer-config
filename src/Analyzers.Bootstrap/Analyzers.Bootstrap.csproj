@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Compiles the analyzers from src/Analyzers so that this repository's projects run them. -->
+  <!-- Compiles the analyzers from src/Analyzers so that src/Analyzers itself runs them. -->
 
   <PropertyGroup>
     <AssemblyName>ChilliCream.Analyzers.Bootstrap</AssemblyName>

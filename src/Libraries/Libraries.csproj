@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <!-- PrivateAssets="none" lets the analyzers flow to projects that install this package. -->
-    <ProjectReference Include="../Analyzers/Analyzers.csproj" PrivateAssets="none" />
+    <ProjectReference Include="../Analyzers.Package/Analyzers.Package.csproj" PrivateAssets="none" />
   </ItemGroup>
 
 </Project>

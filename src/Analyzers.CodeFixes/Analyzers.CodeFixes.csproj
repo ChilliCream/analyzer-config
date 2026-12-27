@@ -3,20 +3,13 @@
   <Import Project="../Libraries/build/ChilliCream.AnalyzerConfig.Libraries.props" />
 
   <PropertyGroup>
-    <AssemblyName>ChilliCream.Analyzers.CodeFixes</AssemblyName>
+    <AssemblyName>ChilliCream.CSharp.Analyzers.CodeFixes</AssemblyName>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsPackable>false</IsPackable>
     <IsRoslynComponent>true</IsRoslynComponent>
     <RootNamespace>ChilliCream.Analyzers</RootNamespace>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Include="../Analyzers/DiagnosticIds.cs" Link="DiagnosticIds.cs" />
-    <Compile Include="../Analyzers/DiagnosticProperties.cs" Link="DiagnosticProperties.cs" />
-    <Compile Include="../Analyzers/Shared/SyntaxNodeExtensions.cs" Link="SyntaxNodeExtensions.cs" />
-    <Compile Include="../Analyzers/UsePatternVariable/VariableAccess.cs" Link="VariableAccess.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <Compile Update="Resources.Designer.cs">
@@ -42,11 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference
-      Include="../Analyzers.Bootstrap/Analyzers.Bootstrap.csproj"
-      OutputItemType="Analyzer"
-      PrivateAssets="all"
-      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Analyzers/Analyzers.csproj" OutputItemType="Analyzer" />
   </ItemGroup>
 
   <Import Project="../Libraries/build/ChilliCream.AnalyzerConfig.Libraries.targets" />

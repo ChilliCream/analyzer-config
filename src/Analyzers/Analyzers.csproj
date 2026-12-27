@@ -3,14 +3,12 @@
   <Import Project="../Libraries/build/ChilliCream.AnalyzerConfig.Libraries.props" />
 
   <PropertyGroup>
-    <AssemblyName>ChilliCream.Analyzers</AssemblyName>
+    <AssemblyName>ChilliCream.CSharp.Analyzers</AssemblyName>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
     <IsRoslynComponent>true</IsRoslynComponent>
-    <PackageDescription>The ChilliCream analyzers for C# projects.</PackageDescription>
-    <PackageId>ChilliCream.Analyzers</PackageId>
     <RootNamespace>ChilliCream.Analyzers</RootNamespace>
-    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,19 +32,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None
-      Include="$(OutputPath)$(AssemblyName).dll"
-      Pack="true"
-      PackagePath="analyzers/dotnet/cs"
-      Visible="false" />
-    <None
-      Include="../Analyzers.CodeFixes/$(OutputPath)ChilliCream.Analyzers.CodeFixes.dll"
-      Pack="true"
-      PackagePath="analyzers/dotnet/cs"
-      Visible="false" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all" />
@@ -55,10 +40,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference
-      Include="../Analyzers.CodeFixes/Analyzers.CodeFixes.csproj"
-      PrivateAssets="all"
-      ReferenceOutputAssembly="false" />
     <ProjectReference
       Include="../Analyzers.Bootstrap/Analyzers.Bootstrap.csproj"
       OutputItemType="Analyzer"

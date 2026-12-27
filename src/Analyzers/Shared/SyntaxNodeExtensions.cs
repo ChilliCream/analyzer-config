@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace ChilliCream.Analyzers;
 
-internal static class SyntaxNodeExtensions
+public static class SyntaxNodeExtensions
 {
     extension(ExpressionSyntax expression)
     {

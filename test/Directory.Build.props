@@ -24,11 +24,8 @@
 
   <ItemGroup>
     <ProjectReference
-      Include="$(MSBuildThisFileDirectory)../src/Analyzers.Bootstrap/Analyzers.Bootstrap.csproj"
-      OutputItemType="Analyzer"
-      PrivateAssets="all"
-      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Analyzers/Analyzers.csproj" />
+      Include="$(MSBuildThisFileDirectory)../src/Analyzers/Analyzers.csproj"
+      OutputItemType="Analyzer" />
   </ItemGroup>
 
 </Project>
