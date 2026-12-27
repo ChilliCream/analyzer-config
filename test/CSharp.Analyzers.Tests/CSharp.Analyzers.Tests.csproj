@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" />
+    <!-- Dependency of Microsoft.CodeAnalysis.CSharp.Analyzer.Testing. Pinned to secure version. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" VersionOverride="9.0.21" />
+  </ItemGroup>
+
+</Project>

@@ -1,12 +1,11 @@
 <Project>
 
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
-  <Import Project="$(MSBuildThisFileDirectory)../src/Libraries/build/ChilliCream.AnalyzerConfig.Libraries.props" />
+  <Import Project="$(MSBuildThisFileDirectory)../src/AnalyzerConfig.Libraries/build/ChilliCream.AnalyzerConfig.Libraries.props" />
 
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <OutputType>Exe</OutputType>
-    <RootNamespace>ChilliCream.Analyzers.Tests</RootNamespace>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
@@ -24,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference
-      Include="$(MSBuildThisFileDirectory)../src/Analyzers/Analyzers.csproj"
+      Include="$(MSBuildThisFileDirectory)../src/CSharp.Analyzers/CSharp.Analyzers.csproj"
       OutputItemType="Analyzer" />
   </ItemGroup>
 

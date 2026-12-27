@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PackageDescription>The ChilliCream analyzer configuration for C# libraries.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Libraries.globalconfig" Pack="true" PackagePath="" />
+    <None Include="build/**/*" Pack="true" PackagePath="build" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PrivateAssets="none" lets the analyzers flow to projects that install this package. -->
+    <ProjectReference Include="../Analyzers.Package/Analyzers.Package.csproj" PrivateAssets="none" />
+  </ItemGroup>
+
+</Project>

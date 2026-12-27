@@ -1,13 +1,13 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Analyzers/Analyzers.csproj" />
-    <Project Path="src/Analyzers.Bootstrap/Analyzers.Bootstrap.csproj" />
-    <Project Path="src/Analyzers.CodeFixes/Analyzers.CodeFixes.csproj" />
+    <Project Path="src/AnalyzerConfig.Libraries/AnalyzerConfig.Libraries.csproj" />
     <Project Path="src/Analyzers.Package/Analyzers.Package.csproj" />
-    <Project Path="src/Libraries/Libraries.csproj" />
+    <Project Path="src/CSharp.Analyzers/CSharp.Analyzers.csproj" />
+    <Project Path="src/CSharp.Analyzers.Bootstrap/CSharp.Analyzers.Bootstrap.csproj" />
+    <Project Path="src/CSharp.Analyzers.CodeFixes/CSharp.Analyzers.CodeFixes.csproj" />
   </Folder>
   <Folder Name="/test/">
-    <Project Path="test/Analyzers.CodeFixes.Tests/Analyzers.CodeFixes.Tests.csproj" />
-    <Project Path="test/Analyzers.Tests/Analyzers.Tests.csproj" />
+    <Project Path="test/CSharp.Analyzers.CodeFixes.Tests/CSharp.Analyzers.CodeFixes.Tests.csproj" />
+    <Project Path="test/CSharp.Analyzers.Tests/CSharp.Analyzers.Tests.csproj" />
   </Folder>
 </Solution>

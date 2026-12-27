@@ -20,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Analyzers/Analyzers.csproj" />
-    <ProjectReference Include="../Analyzers.CodeFixes/Analyzers.CodeFixes.csproj" />
+    <ProjectReference Include="../CSharp.Analyzers/CSharp.Analyzers.csproj" />
+    <ProjectReference Include="../CSharp.Analyzers.CodeFixes/CSharp.Analyzers.CodeFixes.csproj" />
   </ItemGroup>
 
 </Project>
