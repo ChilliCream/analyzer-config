@@ -106,6 +106,8 @@ csharp_preserve_single_line_statements = false
 dotnet_diagnostic.IDE0057.severity = warning
 # Remove unnecessary value assignment.
 dotnet_diagnostic.IDE0059.severity = warning
+# Use simple `using` statement.
+dotnet_diagnostic.IDE0063.severity = warning
 # Use compound assignment.
 dotnet_diagnostic.IDE0074.severity = warning
 # Remove unnecessary suppression.
