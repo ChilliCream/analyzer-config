@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>The ChilliCream analyzers for C# projects.</PackageDescription>
+    <PackageId>ChilliCream.Analyzers</PackageId>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None
+      Include="$(OutputPath)ChilliCream.CSharp.Analyzers.dll"
+      Pack="true"
+      PackagePath="analyzers/dotnet/cs"
+      Visible="false" />
+    <None
+      Include="$(OutputPath)ChilliCream.CSharp.Analyzers.CodeFixes.dll"
+      Pack="true"
+      PackagePath="analyzers/dotnet/cs"
+      Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CSharp.Analyzers/CSharp.Analyzers.csproj" />
+    <ProjectReference Include="../CSharp.Analyzers.CodeFixes/CSharp.Analyzers.CodeFixes.csproj" />
+  </ItemGroup>
+
+</Project>

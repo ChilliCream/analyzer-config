@@ -1,6 +1,7 @@
 <Project>
 
   <PropertyGroup>
+    <AssemblyName>ChilliCream.$(MSBuildProjectName)</AssemblyName>
     <Authors>ChilliCream authors and contributors</Authors>
     <Company>ChilliCream Inc.</Company>
     <Copyright>Copyright &#169; ChilliCream Inc.</Copyright>
@@ -16,6 +17,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>Release notes: https://github.com/ChilliCream/analyzer-config/releases/tag/$(PackageVersion)</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/ChilliCream/analyzer-config</RepositoryUrl>
+    <RootNamespace>ChilliCream.$(MSBuildProjectName)</RootNamespace>
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A second build of src/CSharp.Analyzers, which runs these analyzers on its own code. -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Editors analyze the sources only in src/CSharp.Analyzers. Design-time builds omit them. -->
+  <ItemGroup Condition="'$(DesignTimeBuild)' != 'true'">
+    <Compile
+      Include="../CSharp.Analyzers/**/*.cs"
+      Exclude="../CSharp.Analyzers/bin/**;../CSharp.Analyzers/obj/**" />
+    <EmbeddedResource
+      Include="../CSharp.Analyzers/Resources.resx"
+      LogicalName="ChilliCream.CSharp.Analyzers.Resources.resources" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- No analyzers run here; src/CSharp.Analyzers analyzes these sources. -->
+  <Target Name="RemoveAnalyzers" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

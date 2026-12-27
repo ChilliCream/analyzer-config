@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" />
+    <!-- Dependency of Microsoft.CodeAnalysis.CSharp.CodeFix.Testing. Pinned to secure version. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" VersionOverride="9.0.21" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference
+      Include="../../src/CSharp.Analyzers.CodeFixes/CSharp.Analyzers.CodeFixes.csproj" />
+  </ItemGroup>
+
+</Project>
