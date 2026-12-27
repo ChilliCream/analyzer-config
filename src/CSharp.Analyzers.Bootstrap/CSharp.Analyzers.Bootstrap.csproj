@@ -4,6 +4,7 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <RootNamespace>ChilliCream.CSharp.Analyzers</RootNamespace>
   </PropertyGroup>
 
   <!-- Editors analyze the sources only in src/CSharp.Analyzers. Design-time builds omit them. -->
@@ -11,9 +12,7 @@
     <Compile
       Include="../CSharp.Analyzers/**/*.cs"
       Exclude="../CSharp.Analyzers/bin/**;../CSharp.Analyzers/obj/**" />
-    <EmbeddedResource
-      Include="../CSharp.Analyzers/Resources.resx"
-      LogicalName="ChilliCream.CSharp.Analyzers.Resources.resources" />
+    <EmbeddedResource Include="../CSharp.Analyzers/Resources.resx" />
   </ItemGroup>
 
   <ItemGroup>
