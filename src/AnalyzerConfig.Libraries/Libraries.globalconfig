@@ -42,6 +42,8 @@ dotnet_diagnostic.CA1829.severity = warning
 dotnet_diagnostic.CA1834.severity = warning
 # Prefer IsEmpty over Count when available.
 dotnet_diagnostic.CA1836.severity = warning
+# Prefer static HashData method over ComputeHash.
+dotnet_diagnostic.CA1850.severity = warning
 # Use 'string.Method(char)' instead of 'string.Method(string)' for string with single char.
 dotnet_diagnostic.CA1866.severity = warning
 # Do not directly await a Task.
