@@ -32,6 +32,9 @@ dotnet_diagnostic.CA1513.severity = warning
 # Do not initialize unnecessarily.
 dotnet_diagnostic.CA1805.severity = warning
 dotnet_diagnostic.RCS1129.severity = none
+# Use property instead of Linq Enumerable method.
+dotnet_diagnostic.CA1826.severity = warning
+dotnet_diagnostic.RCS1246.severity = none
 # Do not use Count()/LongCount() when Any() can be used.
 dotnet_diagnostic.CA1827.severity = warning
 # Do not use CountAsync/LongCountAsync when AnyAsync can be used.
